@@ -1,0 +1,19 @@
+# Python and test artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local settings and generated data
+.claude/
+.dual-graph/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.onnx
