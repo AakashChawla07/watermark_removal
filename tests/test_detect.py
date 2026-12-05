@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import synth
-from wmremove import DetectParams, detect
+from wmremove import DetectParams, detect, detect_shared
 from wmremove.mask import dilate
 
 SEEDS = range(6)
@@ -62,3 +62,19 @@ def test_higher_dilation_grows_mask():
     small = detect(marked, "corner", DetectParams(dilate_px=0)).mask
     big = detect(marked, "corner", DetectParams(dilate_px=8)).mask
     assert np.count_nonzero(big) > np.count_nonzero(small)
+
+
+def test_shared_mode_finds_mask_and_alpha():
+    marked, _, gt, alpha = synth.shared_set(5)
+    wm = detect_shared(marked)
+    assert synth.recall(wm.mask, gt) >= 0.9
+    assert wm.alpha is not None
+    assert abs(float(np.median(wm.alpha[gt > 0])) - 0.4) < 0.1
+
+
+def test_shared_mode_input_checks():
+    marked, *_ = synth.shared_set(2)
+    with pytest.raises(ValueError):
+        detect_shared(marked)
+    with pytest.raises(ValueError):
+        detect_shared([synth.photo(1, 100, 100), synth.photo(2, 100, 100), synth.photo(3, 120, 100)])

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import synth
-from wmremove import remove
+from wmremove import detect_shared, remove
 from wmremove.models import is_downloaded
 
 
@@ -26,6 +26,19 @@ def test_empty_mask_is_a_copy():
     img = synth.photo(1, 100, 80)
     out = remove(img, np.zeros((80, 100), np.uint8))
     assert (out == img).all() and out is not img
+
+
+def test_alpha_reversal_beats_inpainting():
+    marked, clean, gt, _ = synth.shared_set(6)
+    wm = detect_shared(marked)
+    alpha = psnr(remove(marked[0], wm.mask, "alpha", wm=wm), clean[0], gt)
+    telea = psnr(remove(marked[0], wm.mask, "telea"), clean[0], gt)
+    assert alpha > telea
+
+
+def test_alpha_without_a_model_falls_back_to_telea():
+    marked, gt = synth.corner_mark(synth.photo(2))
+    assert (remove(marked, gt, "alpha") == remove(marked, gt, "telea")).all()
 
 
 def test_opencv_speed_on_2k_image():

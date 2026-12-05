@@ -6,6 +6,7 @@ import numpy as np
 from ..config import Detection, DetectMode, DetectParams, WatermarkModel
 from ..mask import dilate
 from .corner import detect_corner
+from .multi import detect_shared
 from .tiled import detect_tiled
 from .translucent import detect_translucent
 
