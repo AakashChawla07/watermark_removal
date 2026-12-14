@@ -17,7 +17,9 @@ from wmremove.io import check_size, encode_image, load_image, load_mask, resize_
 from wmremove.mask import combine, empty_like, overlay, rescale
 
 CANVAS_WIDTH = 900
-ADD_COLOR, ERASE_COLOR = "#ff0000", "#0000ff"
+ADD_OPACITY = 0.6
+ADD_COLOR = f"rgba(255, 0, 0, {ADD_OPACITY})"
+ERASE_COLOR = "#0000ff"
 MODES = {"Auto": "auto", "Corner logo / text": "corner", "Centered / translucent": "translucent",
          "Tiled / repeated": "tiled"}
 METHOD_LABELS = {Method.TELEA: "OpenCV Telea (fast)", Method.NS: "OpenCV Navier-Stokes (fast)",
@@ -52,10 +54,11 @@ def canvas_masks(image_data: np.ndarray | None, shape) -> tuple[np.ndarray | Non
     drawing order, so what a pixel shows last is what the user meant."""
     if image_data is None:
         return None, None
-    a = image_data[..., 3] > 127
+    alpha = image_data[..., 3]
     red, blue = image_data[..., 0].astype(int), image_data[..., 2].astype(int)
-    add = np.where(a & (red > blue), 255, 0).astype(np.uint8)
-    erase = np.where(a & (blue >= red), 255, 0).astype(np.uint8)
+    # Keep pixels with at least half coverage by the tool, including translucent red strokes.
+    add = np.where((alpha >= 127.5 * ADD_OPACITY) & (red > blue), 255, 0).astype(np.uint8)
+    erase = np.where((alpha >= 127.5) & (blue >= red), 255, 0).astype(np.uint8)
     return rescale(add, shape), rescale(erase, shape)
 
 

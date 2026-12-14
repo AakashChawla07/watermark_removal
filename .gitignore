@@ -17,3 +17,6 @@ dist/
 .env.*
 !.env.example
 *.onnx
+CLAUDE.md
+DESIGN.md
+REQUIREMENTS.md
