@@ -8,7 +8,6 @@ dependencies = [
     "numpy>=2.0",
     "pillow>=10.0",
     "streamlit>=1.66",
-    "streamlit-drawable-canvas>=0.13",
 ]
 
 [project.optional-dependencies]

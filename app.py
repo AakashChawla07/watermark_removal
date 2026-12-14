@@ -9,17 +9,14 @@ import cv2
 import numpy as np
 import streamlit as st
 from PIL import Image
-from streamlit_drawable_canvas import st_canvas
 
+from mask_editor import edit_mask
 from wmremove import DetectParams, Method, ModelError, available_methods, detect, remove
 from wmremove.config import MAX_SIDE
 from wmremove.io import check_size, encode_image, load_image, load_mask, resize_to_max
-from wmremove.mask import combine, empty_like, overlay, rescale
+from wmremove.mask import empty_like
 
 CANVAS_WIDTH = 900
-ADD_OPACITY = 0.6
-ADD_COLOR = f"rgba(255, 0, 0, {ADD_OPACITY})"
-ERASE_COLOR = "#0000ff"
 MODES = {"Auto": "auto", "Corner logo / text": "corner", "Centered / translucent": "translucent",
          "Tiled / repeated": "tiled"}
 METHOD_LABELS = {Method.TELEA: "OpenCV Telea (fast)", Method.NS: "OpenCV Navier-Stokes (fast)",
@@ -47,19 +44,6 @@ def set_image(bgr: np.ndarray, alpha: np.ndarray | None, img_hash: str, name: st
     s.result = None
     s.imported_mask = None
     s.canvas_n = s.get("canvas_n", 0) + 1
-
-
-def canvas_masks(image_data: np.ndarray | None, shape) -> tuple[np.ndarray | None, np.ndarray | None]:
-    """Split the canvas drawing into full-resolution add and erase masks. Strokes are stacked in
-    drawing order, so what a pixel shows last is what the user meant."""
-    if image_data is None:
-        return None, None
-    alpha = image_data[..., 3]
-    red, blue = image_data[..., 0].astype(int), image_data[..., 2].astype(int)
-    # Keep pixels with at least half coverage by the tool, including translucent red strokes.
-    add = np.where((alpha >= 127.5 * ADD_OPACITY) & (red > blue), 255, 0).astype(np.uint8)
-    erase = np.where((alpha >= 127.5) & (blue >= red), 255, 0).astype(np.uint8)
-    return rescale(add, shape), rescale(erase, shape)
 
 
 st.set_page_config(page_title="Watermark Remover", layout="wide")
@@ -132,8 +116,7 @@ if s.det_info and not s.base_mask.any():
 
 # ---------------------------------- 2. refine ----------------------------------
 st.subheader("2. Refine the mask")
-st.caption("Red shows what will be removed. Paint to add to it. Eraser strokes show in blue and take "
-           "parts away. Hover over the canvas for undo and redo.")
+st.caption("Red shows what will be removed. Use the eraser to reveal the original image where you want to keep it.")
 c1, c2, c3, c4 = st.columns([2, 2, 1, 1])
 tool = c1.radio("Tool", ["Brush", "Rectangle", "Eraser"], horizontal=True)
 brush = c2.slider("Brush size", 2, 80, 20, disabled=tool == "Rectangle")
@@ -148,22 +131,10 @@ if c4.button("Start from empty"):
 
 scale = min(1.0, CANVAS_WIDTH / w)
 canvas_w, canvas_h = max(1, round(w * scale)), max(1, round(h * scale))
-background = to_pil(cv2.resize(overlay(bgr, s.base_mask), (canvas_w, canvas_h),
-                               interpolation=cv2.INTER_AREA))
-color = ERASE_COLOR if tool == "Eraser" else ADD_COLOR
-canvas = st_canvas(
-    fill_color=ADD_COLOR,
-    stroke_width=1 if tool == "Rectangle" else brush,
-    stroke_color=color,
-    background_image=background,
-    height=canvas_h,
-    width=canvas_w,
-    drawing_mode="rect" if tool == "Rectangle" else "freedraw",
-    return_image_data=True,
-    key=f"canvas_{s.canvas_n}",
-)
-add, erase = canvas_masks(canvas.image_data, bgr.shape)
-final_mask = combine(s.base_mask, add, erase)
+preview = cv2.resize(bgr, (canvas_w, canvas_h), interpolation=cv2.INTER_AREA)
+final_mask = edit_mask(preview, s.base_mask, tool, brush, key=f"canvas_{s.canvas_n}")
+if s.result is not None and not np.array_equal(s.get("result_mask"), final_mask):
+    s.result = None
 
 # ---------------------------------- 3. remove ----------------------------------
 st.subheader("3. Remove")
@@ -190,6 +161,7 @@ if st.button("Remove watermark", type="primary", disabled=not (has_mask and conf
 
     try:
         s.result = remove(bgr, final_mask, method, progress=on_progress, model_progress=on_download)
+        s.result_mask = final_mask
     except ModelError as e:
         s.result = None
         status.error(str(e))

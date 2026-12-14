@@ -21,7 +21,7 @@ streamlit run app.py
 ```
 
 1. Upload an image and click **Detect watermark**.
-2. Fix the mask on the canvas with the brush, rectangle or eraser. Hover over the canvas for undo and redo.
+2. Fix the mask on the canvas with the brush, rectangle or eraser. Use **Undo** and **Redo** above the canvas.
    You can skip detection and just paint over the watermark.
 3. Pick a removal method, click **Remove watermark**, and download the result.
 
